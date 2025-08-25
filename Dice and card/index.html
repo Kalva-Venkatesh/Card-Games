@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Card and Dice Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Simple animation for the dice roll */
+        @keyframes roll {
+            0% { transform: rotate(0deg) scale(1); }
+            25% { transform: rotate(180deg) scale(1.2); }
+            50% { transform: rotate(360deg) scale(1); }
+            75% { transform: rotate(540deg) scale(1.2); }
+            100% { transform: rotate(720deg) scale(1); }
+        }
+        .dice-animation {
+            animation: roll 0.6s ease-out;
+        }
+        /* Styling for the game board areas */
+        .player-area, .middle-area {
+            min-height: 20rem; /* 320px */
+        }
+        @media (max-width: 768px) {
+            .player-area, .middle-area {
+                min-height: 15rem; /* 240px */
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen p-4">
+
+    <!-- Instructions Modal -->
+    <div id="instructions-modal" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 p-4">
+        <div class="bg-gray-800 rounded-2xl p-6 md:p-8 text-center shadow-2xl border-2 border-cyan-400 max-w-2xl w-full">
+            <h2 class="text-4xl font-bold mb-4 text-cyan-300">How to Play</h2>
+            <div class="text-left space-y-3 text-gray-300">
+                <p><strong class="text-yellow-400">Goal:</strong> Be the first player to move all 6 of your cards from your deck to the Middle Ground.</p>
+                <p><strong class="text-yellow-400">Turn:</strong> Click 'Roll Dice'. The game will show you all possible moves based on your roll.</p>
+                <p><strong class="text-yellow-400">Moves:</strong> You can move a single card or a combination of cards that add up to your dice roll (e.g., roll a 5, move card 5, or cards 2 + 3).</p>
+                <p><strong class="text-yellow-400">Knock-Back:</strong> If your move (e.g., card 4, or cards 1+3) matches cards the opponent has in the middle, you can choose to knock their cards back to their deck and move yours in!</p>
+            </div>
+            <button id="start-game-btn" class="mt-8 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg text-xl transition-transform transform hover:scale-105">
+                Start Game
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Game Container -->
+    <div id="game-container" class="w-full max-w-7xl mx-auto hidden">
+        
+        <!-- Mute Button -->
+        <div class="absolute top-4 right-4 z-10">
+            <button id="mute-btn" class="w-12 h-12 bg-gray-700 hover:bg-gray-600 rounded-full flex items-center justify-center transition-colors">
+                <svg id="icon-unmuted" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+                <svg id="icon-muted" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2L17 10" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Game Title -->
+        <h1 class="text-4xl md:text-5xl font-bold text-center mb-6 text-cyan-400">Dice & Cards Duel</h1>
+
+        <!-- Main Game Board -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            
+            <!-- Player 1 Area -->
+            <div id="player1-area" class="player-area bg-gray-800/50 rounded-2xl p-4 border-2 border-blue-500 transition-all duration-300">
+                <h2 class="text-2xl font-bold text-center text-blue-400 mb-4">Player 1's Deck</h2>
+                <div id="player1-home" class="grid grid-cols-3 gap-2 min-h-[8rem]"></div>
+            </div>
+
+            <!-- Middle Area (Game Actions) -->
+            <div class="middle-area bg-gray-800/50 rounded-2xl p-4 flex flex-col items-center justify-between border-2 border-gray-600">
+                <div>
+                    <h2 class="text-2xl font-bold text-center text-gray-300 mb-4">Middle Ground</h2>
+                    <div id="middle-ground" class="grid grid-cols-3 sm:grid-cols-4 gap-2"></div>
+                </div>
+                
+                <div class="w-full flex flex-col items-center gap-4 mt-4">
+                    <div id="message-area" class="text-center text-lg h-14 font-semibold text-yellow-300"></div>
+                    <div id="dice-display" class="w-24 h-24 bg-white rounded-lg flex items-center justify-center text-6xl font-bold text-gray-900 shadow-lg">?</div>
+                    <button id="roll-dice-btn" class="w-full max-w-xs bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg text-xl transition-transform transform hover:scale-105 disabled:bg-gray-500 disabled:cursor-not-allowed disabled:transform-none">
+                        Roll Dice
+                    </button>
+                    <div id="moves-container" class="w-full flex flex-col items-center gap-2 mt-2"></div>
+                </div>
+            </div>
+
+            <!-- Player 2 Area -->
+            <div id="player2-area" class="player-area bg-gray-800/50 rounded-2xl p-4 border-2 border-red-500 transition-all duration-300">
+                <h2 class="text-2xl font-bold text-center text-red-400 mb-4">Player 2's Deck</h2>
+                <div id="player2-home" class="grid grid-cols-3 gap-2 min-h-[8rem]"></div>
+            </div>
+
+        </div>
+        
+        <!-- Reset Button -->
+        <div class="text-center mt-6">
+            <button id="reset-btn" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-lg transition-transform transform hover:scale-105">
+                New Game
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Win Modal -->
+    <div id="win-modal" class="hidden fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-gray-800 rounded-2xl p-8 text-center shadow-2xl border-2 border-yellow-400 transform scale-95 transition-transform duration-300">
+            <h2 id="win-message" class="text-4xl font-bold mb-4 text-yellow-300"></h2>
+            <p class="text-lg mb-6">Congratulations on a great game!</p>
+            <button id="play-again-btn" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-lg text-xl transition-transform transform hover:scale-105">
+                Play Again
+            </button>
+        </div>
+    </div>
+
+
+    <script>
+        // DOM Element References
+        const instructionsModal = document.getElementById('instructions-modal');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const gameContainer = document.getElementById('game-container');
+        const muteBtn = document.getElementById('mute-btn');
+        const iconMuted = document.getElementById('icon-muted');
+        const iconUnmuted = document.getElementById('icon-unmuted');
+        
+        const player1HomeDiv = document.getElementById('player1-home');
+        const player2HomeDiv = document.getElementById('player2-home');
+        const middleGroundDiv = document.getElementById('middle-ground');
+        const messageArea = document.getElementById('message-area');
+        const diceDisplay = document.getElementById('dice-display');
+        const rollDiceBtn = document.getElementById('roll-dice-btn');
+        const movesContainer = document.getElementById('moves-container');
+        const player1Area = document.getElementById('player1-area');
+        const player2Area = document.getElementById('player2-area');
+        const resetBtn = document.getElementById('reset-btn');
+        const winModal = document.getElementById('win-modal');
+        const winMessage = document.getElementById('win-message');
+        const playAgainBtn = document.getElementById('play-again-btn');
+
+        // Game State
+        let state;
+        let musicLoop;
+        let synth;
+
+        function initializeGame() {
+            state = {
+                player1: { home: [1, 2, 3, 4, 5, 6], middle: [] },
+                player2: { home: [1, 2, 3, 4, 5, 6], middle: [] },
+                currentPlayer: 1,
+                diceRoll: null,
+                phase: 'ROLL', // Can be ROLL, MOVE, GAMEOVER
+            };
+            diceDisplay.innerText = '?';
+            winModal.classList.add('hidden');
+            winModal.querySelector('div').classList.remove('scale-100');
+            winModal.querySelector('div').classList.add('scale-95');
+            render();
+        }
+
+        // --- AUDIO SETUP ---
+        function setupMusic() {
+            synth = new Tone.Synth({
+                oscillator: { type: 'sine' },
+                envelope: { attack: 0.005, decay: 0.1, sustain: 0.3, release: 1 }
+            }).toDestination();
+
+            const melody = [
+                'C4', 'E4', 'G4', 'E4',
+                'D4', 'F4', 'A4', 'F4'
+            ];
+            let step = 0;
+
+            musicLoop = new Tone.Loop(time => {
+                let note = melody[step % melody.length];
+                synth.triggerAttackRelease(note, '8n', time);
+                step++;
+            }, '4n').start(0);
+        }
+
+        // --- RENDER FUNCTIONS ---
+
+        function render() {
+            renderCards();
+            updateUI();
+        }
+
+        function createCardElement(number, player) {
+            const card = document.createElement('div');
+            const color = player === 1 ? 'blue' : 'red';
+            card.className = `w-full aspect-[2/3] rounded-lg flex items-center justify-center text-3xl font-bold shadow-md border-2 border-${color}-900/50 bg-${color}-600`;
+            card.textContent = number;
+            return card;
+        }
+
+        function renderCards() {
+            // Clear all areas
+            player1HomeDiv.innerHTML = '';
+            player2HomeDiv.innerHTML = '';
+            middleGroundDiv.innerHTML = '';
+
+            // Render Player 1 cards
+            state.player1.home.sort((a, b) => a - b).forEach(num => player1HomeDiv.appendChild(createCardElement(num, 1)));
+            state.player1.middle.sort((a, b) => a - b).forEach(num => middleGroundDiv.appendChild(createCardElement(num, 1)));
+
+            // Render Player 2 cards
+            state.player2.home.sort((a, b) => a - b).forEach(num => player2HomeDiv.appendChild(createCardElement(num, 2)));
+            state.player2.middle.sort((a, b) => a - b).forEach(num => middleGroundDiv.appendChild(createCardElement(num, 2)));
+        }
+
+        function updateUI() {
+            // Update messages and button states
+            if (state.phase === 'ROLL') {
+                messageArea.textContent = `Player ${state.currentPlayer}, it's your turn to roll!`;
+                rollDiceBtn.disabled = false;
+                movesContainer.innerHTML = '';
+            } else if (state.phase === 'MOVE') {
+                messageArea.textContent = `You rolled a ${state.diceRoll}. Choose your move.`;
+                rollDiceBtn.disabled = true;
+            } else if (state.phase === 'GAMEOVER') {
+                rollDiceBtn.disabled = true;
+                movesContainer.innerHTML = '';
+            }
+
+            // Highlight current player
+            if (state.currentPlayer === 1) {
+                player1Area.classList.add('border-yellow-400', 'shadow-lg', 'shadow-yellow-400/20');
+                player1Area.classList.remove('border-blue-500');
+                player2Area.classList.remove('border-yellow-400', 'shadow-lg', 'shadow-yellow-400/20');
+                player2Area.classList.add('border-red-500');
+            } else {
+                player2Area.classList.add('border-yellow-400', 'shadow-lg', 'shadow-yellow-400/20');
+                player2Area.classList.remove('border-red-500');
+                player1Area.classList.remove('border-yellow-400', 'shadow-lg', 'shadow-yellow-400/20');
+                player1Area.classList.add('border-blue-500');
+            }
+        }
+        
+        // --- GAME LOGIC FUNCTIONS ---
+
+        function rollDice() {
+            if (state.phase !== 'ROLL') return;
+
+            const roll = Math.floor(Math.random() * 6) + 1;
+            state.diceRoll = roll;
+            
+            // Animate dice
+            diceDisplay.classList.add('dice-animation');
+            setTimeout(() => {
+                diceDisplay.textContent = roll;
+                diceDisplay.classList.remove('dice-animation');
+                
+                state.phase = 'MOVE';
+                findAndDisplayMoves();
+                render();
+            }, 600);
+        }
+
+        function findCombinations(target, numbers, currentCombo = []) {
+            if (target === 0) return [currentCombo];
+            if (target < 0 || numbers.length === 0) return [];
+
+            const first = numbers[0];
+            const rest = numbers.slice(1);
+
+            const withFirst = findCombinations(target - first, rest, [...currentCombo, first]);
+            const withoutFirst = findCombinations(target, rest, currentCombo);
+
+            return [...withFirst, ...withoutFirst];
+        }
+
+        function findAndDisplayMoves() {
+            const currentPlayerState = state.currentPlayer === 1 ? state.player1 : state.player2;
+            const opponentPlayerState = state.currentPlayer === 1 ? state.player2 : state.player1;
+
+            let possibleMoves = [];
+
+            const combinations = findCombinations(state.diceRoll, currentPlayerState.home);
+
+            combinations.forEach(combo => {
+                if (combo.length > 0) {
+                    const isKnockbackPossible = combo.every(card => opponentPlayerState.middle.includes(card));
+                    const isNormalMovePossible = combo.every(card => !opponentPlayerState.middle.includes(card));
+
+                    if (isKnockbackPossible) {
+                        possibleMoves.push({ type: 'knockback', cards: combo });
+                    } else if (isNormalMovePossible) {
+                        possibleMoves.push({ type: 'normal', cards: combo });
+                    }
+                }
+            });
+
+            movesContainer.innerHTML = '';
+
+            if (possibleMoves.length === 0) {
+                messageArea.textContent = `You rolled ${state.diceRoll}. No moves available.`;
+                setTimeout(switchTurn, 1500);
+                return;
+            }
+
+            possibleMoves.forEach(move => {
+                const moveButton = document.createElement('button');
+                moveButton.className = 'bg-cyan-600 hover:bg-cyan-700 text-white font-semibold py-2 px-4 rounded-lg w-full max-w-xs transition-transform transform hover:scale-105';
+                
+                if (move.type === 'knockback') {
+                    moveButton.innerHTML = `Knock back opponent's <span class="font-bold text-yellow-300">${move.cards.join(' & ')}</span>`;
+                } else {
+                    moveButton.textContent = `Move card(s): ${move.cards.join(' + ')}`;
+                }
+                
+                moveButton.onclick = () => executeMove(move);
+                movesContainer.appendChild(moveButton);
+            });
+        }
+
+        function executeMove(move) {
+            const currentPlayerState = state.currentPlayer === 1 ? state.player1 : state.player2;
+            const opponentPlayerState = state.currentPlayer === 1 ? state.player2 : state.player1;
+
+            move.cards.forEach(cardToMove => {
+                if (move.type === 'knockback') {
+                    opponentPlayerState.middle = opponentPlayerState.middle.filter(c => c !== cardToMove);
+                    opponentPlayerState.home.push(cardToMove);
+                }
+                currentPlayerState.home = currentPlayerState.home.filter(c => c !== cardToMove);
+                currentPlayerState.middle.push(cardToMove);
+            });
+            
+            checkWinCondition();
+            if (state.phase !== 'GAMEOVER') {
+                switchTurn();
+            }
+        }
+        
+        function switchTurn() {
+            state.currentPlayer = state.currentPlayer === 1 ? 2 : 1;
+            state.phase = 'ROLL';
+            state.diceRoll = null;
+            diceDisplay.textContent = '?';
+            render();
+        }
+
+        function checkWinCondition() {
+            if (state.player1.home.length === 0) {
+                state.phase = 'GAMEOVER';
+                showWinModal(1);
+            } else if (state.player2.home.length === 0) {
+                state.phase = 'GAMEOVER';
+                showWinModal(2);
+            }
+        }
+
+        function showWinModal(winner) {
+            winMessage.textContent = `Player ${winner} Wins!`;
+            winModal.classList.remove('hidden');
+            setTimeout(() => {
+                winModal.querySelector('div').classList.add('scale-100');
+            }, 50);
+        }
+
+        // --- EVENT LISTENERS ---
+        startGameBtn.addEventListener('click', async () => {
+            instructionsModal.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            // Audio requires user interaction to start
+            await Tone.start();
+            setupMusic();
+            Tone.Transport.start();
+        });
+
+        muteBtn.addEventListener('click', () => {
+            Tone.Master.mute = !Tone.Master.mute;
+            iconMuted.classList.toggle('hidden', !Tone.Master.mute);
+            iconUnmuted.classList.toggle('hidden', Tone.Master.mute);
+        });
+
+        rollDiceBtn.addEventListener('click', rollDice);
+        resetBtn.addEventListener('click', initializeGame);
+        playAgainBtn.addEventListener('click', initializeGame);
+
+        // --- INITIALIZE ---
+        initializeGame();
+    </script>
+</body>
+</html>
