@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Number Memory Game</title>
+    <!--
+      Number Memory Game v2.0
+      - Enhanced UI with Tailwind CSS.
+      - Includes an instruction screen and background music controls.
+      - A simple, two-player memory game built with plain HTML, CSS, and JavaScript.
+
+      How to Play:
+      1. Players take turns flipping one card at a time.
+      2. The goal is to find the numbers in sequential order, starting with 1.
+      3. If you find the correct number, you get a point and another turn.
+      4. If you flip the wrong card, it flips back, and your turn ends.
+      5. The player with the most points after finding all 10 numbers wins.
+
+      Controls:
+      - Mouse: Click on a card to flip it.
+      - Keyboard: Use the Tab key to navigate. Press Enter or Space to interact.
+    -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for 3D card flip (not available in default Tailwind) */
+        .card-inner {
+            transform-style: preserve-3d;
+        }
+        .card-face {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        /* JS will toggle this class on the card-inner element */
+        .is-flipped {
+            transform: rotateY(180deg);
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-200 flex items-center justify-center min-h-screen p-4 font-sans">
+
+    <!-- Instructions Overlay -->
+    <div id="instructions-overlay" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 z-50 transition-opacity duration-300">
+        <div class="bg-slate-800 rounded-xl shadow-2xl p-8 max-w-lg w-full text-center transform transition-all scale-100 opacity-100">
+            <h1 class="text-4xl font-bold text-purple-400 mb-4">Number Memory Game</h1>
+            <h2 class="text-xl font-semibold text-slate-200 mb-4">How to Play</h2>
+            <ul class="text-left space-y-3 text-slate-400 mb-8 list-disc list-inside">
+                <li>Two players take turns finding numbers in order, from <strong>1-10</strong>.</li>
+                <li>On your turn, flip one card.</li>
+                <li>If it's the correct number, you score a point and <strong>get another turn</strong>.</li>
+                <li>If it's the wrong number, the card flips back and your turn ends.</li>
+                <li>The player with the highest score at the end wins!</li>
+            </ul>
+            <button id="start-game-btn" class="w-full bg-purple-600 text-white py-3 px-6 rounded-lg font-semibold text-lg shadow-lg hover:bg-purple-700 transition-all transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-purple-400">Start Game</button>
+        </div>
+    </div>
+
+    <!-- Main Game Container (initially hidden) -->
+    <main id="game-wrapper" class="hidden relative bg-slate-800 p-6 sm:p-8 rounded-xl shadow-2xl max-w-2xl w-full mx-4 text-center">
+        <!-- Mute Button -->
+        <button id="mute-btn" class="absolute top-4 right-4 text-slate-500 hover:text-purple-400 transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 rounded-full p-1" aria-label="Mute or unmute audio">
+            <svg id="unmuted-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            </svg>
+            <svg id="muted-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9l4 4m0-4l-4 4" />
+            </svg>
+        </button>
+
+        <header>
+            <h1 class="text-3xl sm:text-4xl font-bold text-purple-400 mb-4">Find the Numbers!</h1>
+            <div class="flex justify-around items-center flex-wrap gap-4 mb-4 text-lg font-medium">
+                <p>Find: <span id="desired-number" class="font-bold text-2xl text-purple-400">1</span></p>
+                <p>Turn: <span id="current-player" class="font-bold text-purple-400">Player 1</span></p>
+            </div>
+            <div class="mb-4 text-lg">
+                <span>Player 1: <span id="score-1" class="font-bold">0</span></span>
+                <span class="mx-2 text-slate-400">&mdash;</span>
+                <span>Player 2: <span id="score-2" class="font-bold">0</span></span>
+            </div>
+        </header>
+        
+        <p id="message-area" class="min-h-[28px] mb-5 text-lg font-semibold transition-colors duration-300">&nbsp;</p>
+        
+        <section id="game-board" class="grid grid-cols-5 gap-3 sm:gap-4 mb-6"></section>
+        
+        <footer>
+            <button id="restart-btn" class="bg-purple-600 text-white py-2 px-6 rounded-lg font-semibold shadow-md hover:bg-purple-700 transition-all transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-purple-400">New Game</button>
+        </footer>
+    </main>
+
+    <!-- Background Audio -->
+    <audio id="bg-music" loop>
+        <source src="Animal Instinct.mp3" type="audio/mpeg">
+    </audio>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Element References ---
+            const gameBoard = document.getElementById('game-board');
+            const desiredNumberEl = document.getElementById('desired-number');
+            const currentPlayerEl = document.getElementById('current-player');
+            const score1El = document.getElementById('score-1');
+            const score2El = document.getElementById('score-2');
+            const messageAreaEl = document.getElementById('message-area');
+            const restartBtn = document.getElementById('restart-btn');
+            
+            // New UI Elements
+            const instructionsOverlay = document.getElementById('instructions-overlay');
+            const startGameBtn = document.getElementById('start-game-btn');
+            const gameWrapper = document.getElementById('game-wrapper');
+            const muteBtn = document.getElementById('mute-btn');
+            const unmutedIcon = document.getElementById('unmuted-icon');
+            const mutedIcon = document.getElementById('muted-icon');
+            const audioEl = document.getElementById('bg-music');
+
+            // --- Game State Variables ---
+            let currentPlayer;
+            let scores;
+            let currentDesiredNumber;
+            let isFlipping;
+            let gameOver;
+
+            // --- Game Initialization ---
+            function initGame() {
+                currentPlayer = 1;
+                scores = { 1: 0, 2: 0 };
+                currentDesiredNumber = 1;
+                isFlipping = false;
+                gameOver = false;
+                
+                gameBoard.innerHTML = '';
+                createBoard();
+                updateUI();
+                messageAreaEl.textContent = 'Player 1 starts. Find the number 1!';
+                messageAreaEl.className = 'min-h-[28px] mb-5 text-lg font-semibold transition-colors duration-300 text-slate-300';
+            }
+
+            // --- Board Creation ---
+            function createBoard() {
+                const numbers = shuffle(Array.from({ length: 10 }, (_, i) => i + 1));
+                
+                numbers.forEach(number => {
+                    const card = document.createElement('button');
+                    card.className = 'card w-full aspect-square perspective-1000 bg-transparent border-none cursor-pointer focus:outline-none';
+                    card.dataset.number = number;
+                    card.setAttribute('aria-label', `Card, face down`);
+
+                    card.innerHTML = `
+                        <div class="card-inner relative w-full h-full transition-transform duration-700">
+                            <div class="card-face absolute w-full h-full flex items-center justify-center rounded-lg shadow-md bg-gradient-to-br from-pink-500 to-purple-600 text-white text-4xl sm:text-5xl font-bold">?</div>
+                            <div class="card-face absolute w-full h-full flex items-center justify-center rounded-lg shadow-md bg-slate-700 text-slate-100 border-2 border-purple-500 text-4xl sm:text-5xl font-bold [transform:rotateY(180deg)]">${number}</div>
+                        </div>
+                    `;
+                    
+                    card.addEventListener('click', () => handleCardFlip(card));
+                    card.addEventListener('keydown', (e) => {
+                         if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            handleCardFlip(card);
+                         }
+                    });
+
+                    // Add focus ring for accessibility
+                    card.addEventListener('focus', () => card.querySelector('.card-inner > div:first-child').classList.add('ring-4', 'ring-offset-2', 'ring-purple-500'));
+                    card.addEventListener('blur', () => card.querySelector('.card-inner > div:first-child').classList.remove('ring-4', 'ring-offset-2', 'ring-purple-500'));
+
+                    gameBoard.appendChild(card);
+                });
+            }
+            
+            // --- Card Flip Logic ---
+            function handleCardFlip(card) {
+                if (isFlipping || gameOver || card.classList.contains('is-found')) {
+                    return;
+                }
+                
+                isFlipping = true;
+                const cardInner = card.querySelector('.card-inner');
+                cardInner.classList.add('is-flipped');
+                card.setAttribute('aria-label', `Card showing ${card.dataset.number}`);
+
+                const flippedNumber = parseInt(card.dataset.number, 10);
+
+                if (flippedNumber === currentDesiredNumber) {
+                    setTimeout(() => {
+                        handleCorrectGuess(card);
+                        isFlipping = false;
+                    }, 500);
+                } else {
+                    setTimeout(() => {
+                        handleIncorrectGuess(card, cardInner);
+                    }, 1200);
+                }
+            }
+
+            // --- Handle Correct Guess ---
+            function handleCorrectGuess(card) {
+                messageAreaEl.textContent = `Player ${currentPlayer} found ${currentDesiredNumber}! Flip again.`;
+                messageAreaEl.className = 'min-h-[28px] mb-5 text-lg font-semibold transition-colors duration-300 text-emerald-400';
+                
+                card.classList.add('is-found'); // Prevents further interaction
+                scores[currentPlayer]++;
+                currentDesiredNumber++;
+                
+                updateUI();
+
+                if (currentDesiredNumber > 10) {
+                    endGame();
+                }
+            }
+
+            // --- Handle Incorrect Guess ---
+            function handleIncorrectGuess(card, cardInner) {
+                const nextPlayer = currentPlayer === 1 ? 2 : 1;
+                messageAreaEl.textContent = `Wrong! Passing turn to Player ${nextPlayer}.`;
+                messageAreaEl.className = 'min-h-[28px] mb-5 text-lg font-semibold transition-colors duration-300 text-rose-400';
+                
+                cardInner.classList.remove('is-flipped');
+                card.setAttribute('aria-label', `Card, face down`);
+
+                currentPlayer = nextPlayer;
+                updateUI();
+                isFlipping = false;
+            }
+            
+            // --- Game End Logic ---
+            function endGame() {
+                gameOver = true;
+                let winnerMessage;
+                if (scores[1] > scores[2]) {
+                    winnerMessage = "Player 1 Wins!";
+                } else if (scores[2] > scores[1]) {
+                    winnerMessage = "Player 2 Wins!";
+                } else {
+                    winnerMessage = "It's a Draw!";
+                }
+                messageAreaEl.textContent = `Game Over! ${winnerMessage}`;
+                messageAreaEl.className = 'min-h-[28px] mb-5 text-lg font-semibold transition-colors duration-300 text-purple-400';
+            }
+
+            // --- UI Update Function ---
+            function updateUI() {
+                desiredNumberEl.textContent = gameOver ? '10' : currentDesiredNumber;
+                currentPlayerEl.textContent = `Player ${currentPlayer}`;
+                currentPlayerEl.className = `font-bold text-2xl ${currentPlayer === 1 ? 'text-purple-400' : 'text-pink-400'}`;
+                score1El.textContent = scores[1];
+                score2El.textContent = scores[2];
+            }
+            
+            // --- Utility: Shuffle Array (Fisher-Yates) ---
+            function shuffle(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+
+            // --- Event Listeners ---
+            startGameBtn.addEventListener('click', () => {
+                instructionsOverlay.classList.add('opacity-0');
+                setTimeout(() => {
+                    instructionsOverlay.classList.add('hidden');
+                    gameWrapper.classList.remove('hidden');
+                }, 300); // Match transition duration
+                initGame();
+                // Attempt to play the music. The browser will only allow this after a user interaction (like this click).
+                audioEl.play().catch(e => console.log("Audio playback failed. Check if the file path in the <source> tag is correct."));
+            });
+
+            restartBtn.addEventListener('click', initGame);
+
+            muteBtn.addEventListener('click', () => {
+                audioEl.muted = !audioEl.muted;
+                unmutedIcon.classList.toggle('hidden');
+                mutedIcon.classList.toggle('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
+
+
+
